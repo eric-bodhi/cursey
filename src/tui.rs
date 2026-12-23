@@ -9,7 +9,7 @@ pub struct Tui {
     pub tty: File,
     frame: Vec<u8>, // escape-sequence bytes for one frame; cleared (not freed) each frame
     pub cells: Vec<char>, // screen we want, width*height, index = row*width + col
-    prev: Vec<char>, // screen the terminal currently shows
+    prev: Vec<char>,      // screen the terminal currently shows
     pub width: u16,
     pub height: u16,
     original: Termios,
@@ -63,11 +63,13 @@ impl Tui {
     }
 
     /// Emits only the cells that differ from `prev`, as a single write.
-    pub fn render(&mut self) -> io::Result<()> {
+    pub fn render(&mut self, pos: &Pos) -> io::Result<()> {
         self.frame.clear();
         let width = self.width as usize;
         // Where the terminal cursor will be after the last byte we emitted.
         let mut cursor: Option<usize> = None;
+
+        write!(self.tty, "\x1b[?25h")?;
 
         for (i, (&new, old)) in
             self.cells.iter().zip(self.prev.iter_mut()).enumerate()
@@ -99,6 +101,7 @@ impl Tui {
         if !self.frame.is_empty() {
             self.tty.write_all(&self.frame)?;
         }
+        write!(self.tty, "\x1b[{};{}H", pos.row + 1, pos.col + 1)?;
         Ok(())
     }
 
@@ -107,7 +110,12 @@ impl Tui {
         Ok(())
     }
 
-    pub fn put_str(&mut self, row: u16, col: u16, text: &str) -> u16 {
+    pub fn put_str(
+        &mut self,
+        row: u16,
+        col: u16,
+        text: impl IntoIterator<Item = char>,
+    ) -> u16 {
         if row >= self.height {
             return col;
         }
@@ -116,7 +124,7 @@ impl Tui {
         let start = row as usize * width;
         let mut c = col as usize;
 
-        for ch in text.chars() {
+        for ch in text {
             if c >= width {
                 break;
             }

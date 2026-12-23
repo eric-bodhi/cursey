@@ -5,7 +5,9 @@ edition = "2024"
 description = "A small vim-like text editor"
 
 [dependencies]
+clap = "4.6.10"
 libc = "0.2.191"
+ropey = "1.6.1"
 rustix = { version = "1.1", features = ["termios"] }
 
 [workspace]

@@ -1,15 +1,20 @@
 use std::io::{self, Read};
 
 mod tui;
+use clap::Parser;
 use tui::{Move, Pos, Tui};
 
+mod buffer;
+
 fn main() -> io::Result<()> {
+    // Open before Tui::new so an error prints on the normal screen.
+    let buffer = buffer::Buffer::open("test.cpp")?;
     let mut tui = Tui::new()?;
 
-    run(&mut tui)
+    run(&mut tui, &buffer)
 }
 
-fn run(tui: &mut Tui) -> io::Result<()> {
+fn run(tui: &mut Tui, buffer: &buffer::Buffer) -> io::Result<()> {
     let mut pos: Pos = Pos { row: 0, col: 0 };
     let mut buf = [0u8; 64];
     loop {
@@ -18,10 +23,14 @@ fn run(tui: &mut Tui) -> io::Result<()> {
 
         // Build the next frame in `cells`, then diff it onto the terminal.
         tui.clear()?;
-        tui.set(pos.row, pos.col, '@');
-        tui.put_str(0, 0, "hello");
-        tui.put_str(tui.height - 1, 0, "-- NORMAL --");
-        tui.render()?;
+
+        for (row, line) in (0..tui.height).zip(buffer.buffer.lines()) {
+            tui.put_str(row, 0, line.chars());
+        }
+
+        let cursor_line = format!("{},{}", pos.row + 1, pos.col + 1);
+        tui.put_str(tui.height - 1, 0, cursor_line.chars());
+        tui.render(&pos)?;
 
         let n = tui.tty.read(&mut buf)?;
         match &buf[..n] {
